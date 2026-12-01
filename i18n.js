@@ -190,7 +190,7 @@
     "Ich hole es am letzten Samstag ab (17–18 Uhr)": "I'll pick it up on the last Saturday (5–6 pm)",
     "Ich überlasse es Among Friends (später 30 %, wenn es upgecycelt verkauft wird)": "I'll leave it to Among Friends (30 % later if it sells upcycled)",
     "Among Friends upcycelt es (du bekommst 30 %)": "Among Friends upcycles it (you get 30 %)",
-    "Du überlässt dein Teil Among Friends. Yesim macht daraus nach und nach etwas Neues: ein ganz neues Stück, oder sie verändert es, z.B. kürzen oder einen anderen Schnitt. Wird es verkauft, bekommst du 30 % vom Preis, 70 % gehen an Among Friends für Arbeit und Material. Wir melden uns, wenn es fertig ist und wenn es verkauft wird.": "You leave your piece to Among Friends. Over time Yesim turns it into something new: a completely new piece, or she changes it, e.g. shortening it or a different cut. If it sells, you get 30 % of the price, 70 % goes to Among Friends for work and materials. We'll let you know when it's ready and when it sells.",
+    "Du überlässt dein Teil Among Friends. Daraus entsteht nach und nach etwas Neues, von Yesim oder von einer Designerin: ein ganz neues Stück, oder es wird verändert, z.B. gekürzt oder neu geschnitten. Wird es verkauft, bekommst du 20 % vom Preis. Wir melden uns, wenn es fertig ist und wenn es verkauft wird.": "You leave your piece to Among Friends. Over time it becomes something new, made by Yesim or by a designer: a completely new piece, or it gets changed, e.g. shortened or recut. If it sells, you get 20 % of the price. We'll let you know when it's ready and when it sells.",
     "Du holst dein Teil am {d} zwischen 17 und 18 Uhr im Laden ab. Wird es vorher verkauft, bekommst du deinen Anteil wie immer.": "You pick up your piece in the shop on {d} between 5 and 6 pm. If it sells before then, you get your share as usual.",
     "Du holst dein Teil an einem Samstag zwischen 17 und 18 Uhr im Laden ab.": "You pick up your piece in the shop on a Saturday between 5 and 6 pm.",
     "<b>Abholung</b> am {d} im Laden, 17–18 Uhr": "<b>Pick-up</b> on {d} in the shop, 5–6 pm",
@@ -253,7 +253,23 @@
     "Ich bewahre das Teil separat auf (nicht im eigenen Kleiderschrank), verschicke es innert 3 Tagen, wenn es gekauft wird, und melde hier, wenn ich es nicht mehr habe.": "I will keep the piece separately (not in my own closet), ship it within 3 days if it is bought, and report here if I no longer have it.",
     "Dein Teil kommt für {r} ins Lager. Im Online-Shop bleibt es sichtbar mit «Auf Anfrage». Wer es anprobieren möchte, meldet sich bei uns.": "Your piece goes into storage for {r}. It stays visible in the online shop marked “On request”. Anyone who wants to try it on contacts us.",
     "Der neue Preis muss tiefer sein als {p}.": "The new price must be lower than {p}.", "{n} Teile": "{n} pieces", "{n} Teil": "{n} piece", "die nächste Runde": "the next round",
-    "z.B. {p}": "e.g. {p}", "Gr.": "Size"
+    "z.B. {p}": "e.g. {p}", "Gr.": "Size",
+    /* Regeln ab Dezember 2026 */
+    "Ich überlasse es Among Friends (später 20 %, wenn es upgecycelt verkauft wird)": "I'll leave it to Among Friends (20 % later if it sells upcycled)",
+    "Among Friends upcycelt es (du bekommst 20 %)": "Among Friends upcycles it (you get 20 %)",
+    "<b>Bei Among Friends zum Upcyceln.</b> Daraus entsteht etwas Neues. Wird es verkauft, bekommst du {p} %.": "<b>With Among Friends for upcycling.</b> It will become something new. If it sells, you get {p} %.",
+    "<b>Du überlässt es Among Friends,</b> falls es bis {d} nicht verkauft wird. Wird es später upgecycelt verkauft, bekommst du 20 %.": "<b>You leave it to Among Friends</b> if it hasn't sold by {d}. If it later sells upcycled, you get 20 %.",
+    "Du holst dein Teil an einem Samstag ab. Es bleibt aber im Online-Shop mit dem Hinweis «Versand durch Owner». Kaufanfragen kommen zu Among Friends. Wir melden uns bei dir, du verschickst das Teil, und du bekommst 80 % wie bisher.": "You pick up your piece on a Saturday. But it stays in the online shop marked “Shipped by owner”. Purchase requests come to Among Friends. We contact you, you ship the piece, and you get 80 % as before.",
+    "Hier siehst du jederzeit, wie es deinen Teilen geht. Von jedem Verkauf bekommst du {s} %, von jeder Miete 60 %.": "Here you can always see how your pieces are doing. You get {s} % of every sale and 60 % of every rental.",
+    "Deine Teile hängen vom ersten bis zum letzten Samstag im Monat im Laden, zu deinem Preis. Du bekommst 80 %.": "Your pieces hang in the shop from the first to the last Saturday of the month, at your price. You get 80 %.",
+    "Nicht verkauft:": "Not sold:", "Upcycling:": "Upcycling:",
+    "Aus überlassenen Teilen entsteht später etwas Neues. Wird es verkauft, bekommst du 20 %.": "Pieces you leave to us later become something new. If it sells, you get 20 %.",
+    "Am letzten Samstag des Monats, mit Termin. Bis 10 Teile, nur Kleidung. Wir wählen zusammen aus, fotografieren alles und stellen es online. Pauschale CHF 40.": "On the last Saturday of the month, by appointment. Up to 10 pieces, clothing only. We choose together, photograph everything and put it online. Fee CHF 40.",
+    "vom Verkaufspreis, den Preis bestimmst du selbst. Was nicht verkauft wird, holst du am letzten Samstag ab oder überlässt es uns. Wird es upgecycelt verkauft, bekommst du nochmals": "of the sale price, and you set the price yourself. Anything that doesn't sell, you pick up on the last Saturday or leave to us. If it sells upcycled, you get another",
+    "80 %": "80 %", "20 %": "20 %",
+    "Zuerst sehen, zuerst kaufen und bei unseren eigenen Teilen immer CHF 10 günstiger.": "See first, buy first, and always CHF 10 less on our own pieces.",
+    "Auf unsere eigenen Teile und auf Upcycling-Teile.": "On our own pieces and on upcycled pieces.",
+    "An der Stange": "On the rail"
   });
 
   /* ---------- Regeln für Texte mit Zahlen, Daten, Monaten ---------- */

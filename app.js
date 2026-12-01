@@ -11,13 +11,16 @@ const SELF = "OWN-001"; // Among Friends / eigene Teile: keine Provision, keine 
 const STATUSES = ["Entwurf", "Verfügbar", "Reserviert", "Verkauft", "Vermietet", "Zurückgegeben", "Gespendet"];
 const CLOSED = ["Verkauft", "Zurückgegeben", "Gespendet"];
 const STUFEN = ["Stange", "Reduziert", "Upcycling", "Lager", "Online"];
-const STUFE_TXT = { Stange: "Hauptstange · Owner 80 %", Reduziert: "Reduziert-Stange · Owner 90 %", Upcycling: "Upcycling von Among Friends · Owner 30 % / 10 %", Lager: "Lager (alt), auf Anfrage", Online: "Online-Stange (alt) · bei der Owner" };
+const STUFE_TXT = { Stange: "Stange · Owner 80 %", Reduziert: "Stange (früher reduziert) · Owner 80 %", Upcycling: "Upcycling · Owner 20 %", Lager: "Lager (alt), auf Anfrage", Online: "Online-Stange (alt) · bei der Owner" };
 const ONLINE_NOTIZ = "Online weiterverkaufen";
-const UPC_PROV = 70;     // Upcycling von einem guten Teil (überlassen): 70 % Among Friends, 30 % Owner
-const UPC_PROV_RED = 90; // Upcycling von einem Teil der Reduziert-Stange: 90 % Among Friends, 10 % Owner
-const RED_PROV = 10;     // Verkauf an der Reduziert-Stange: 10 % Among Friends, 90 % Owner
-const OWNER_PROV = 20;   // Hauptstange: 20 % Among Friends, 80 % Owner
-const CLUB_PLUS = 10;    // Nichtmitglieder zahlen an der Hauptstange CHF 10 mehr (geht an Among Friends)
+/* Regeln ab Dezember 2026: alle Owner-Teile 80 / 20, keine Reduziert-Stange mehr.
+   Upcycling: Owner 20 %. Bei einer Designer-Collab: Designerin 65 %, Among Friends 15 %, Owner 20 %. */
+const UPC_PROV = 80;     // Upcycling: 80 % bleiben bei Among Friends (inkl. Designerin), 20 % Owner
+const UPC_PROV_RED = 80; // alte Teile der Reduziert-Stange: gleiche Regel wie oben
+const RED_PROV = 20;     // alte Teile der Reduziert-Stange: wie alle Owner-Teile 80 / 20
+const OWNER_PROV = 20;   // alle Owner-Teile: 20 % Among Friends, 80 % Owner
+const COLLAB_PROZ = 65;  // Designer-Collab: Anteil der Designerin am Verkaufspreis
+const CLUB_PLUS = 10;    // Nichtmitglieder zahlen bei eigenen Teilen und Upcycling CHF 10 mehr (geht an Among Friends). Owner-Teile: ein Preis für alle.
 const ABHOL_ZEIT = "17–18 Uhr";
 const IN_SHOP = ["Entwurf", "Verfügbar", "Reserviert", "Vermietet"];
 const STYLES = ["FIERCE", "EDGY", "DREAMY", "AGILE"];
@@ -225,14 +228,13 @@ function ownerProv(id) { const o = ownerOf(id); return o ? Number(o.provision_pr
 /* Anteil Among Friends beim Verkauf, je nach Stange */
 function saleProv(it) {
   if (it.owner_id === SELF) return 100;
-  if (it.stufe === "Reduziert") return RED_PROV;
   if (it.stufe === "Upcycling") return it.verkauf_provision != null ? Number(it.verkauf_provision) : UPC_PROV;
   return ownerProv(it.owner_id);
 }
 function ownerOptions(sel) { return OWNERS.map(o => `<option value="${esc(o.id)}" ${o.id === sel ? "selected" : ""}>${esc(o.profilname)} · ${esc(o.id)}</option>`).join(""); }
 function itemOwner(itemId) { const it = ITEMS.find(x => x.id === itemId); return it ? it.owner_id : null; }
 /* ---------- Geld: Verkäufe & Mieten ----------
-   Provision = Anteil Among Friends (Hauptstange 20 %, Reduziert 10 %). Owner erhält den Rest (80 % / 90 %).
+   Provision = Anteil Among Friends (20 %, Upcycling 80 %). Owner erhält den Rest (80 % / 20 %).
    Bei eigenen Teilen (OWN-001) geht alles an Among Friends. */
 function saleAmount(i) { return i.verkauf_preis != null ? Number(i.verkauf_preis) : (i.preis != null ? Number(i.preis) : null); }
 function saleDate(i) { return i.verkauf_datum || (i.updated_at ? String(i.updated_at).slice(0, 10) : null); }
@@ -588,18 +590,17 @@ function phaseBlock(it) {
   if (p.state === "upcoming") line = `${esc(stTxt)} · Runde ${monthLabel(it.phase_monat)} startet am ${fmt(p.start)}.`;
   if (p.state === "running") line = `${esc(stTxt)} · Runde ${monthLabel(it.phase_monat)} läuft bis ${fmt(p.end)} · noch ${p.days} ${p.days === 1 ? "Tag" : "Tage"}.`;
   if (p.state === "done") line = `${esc(stTxt)} · Runde ${monthLabel(it.phase_monat)} (${range}) abgeschlossen.`;
-  if (p.state === "due") line = `<b class="warn">Entscheid fällig.</b> ${esc(stTxt)} · Runde ${monthLabel(it.phase_monat)} ist am ${fmt(p.end)} zu Ende gegangen. ${stufe === "Reduziert" ? "Nicht verkauft: Das Teil gehört jetzt Among Friends (Owner 10 %, wenn es upgecycelt verkauft wird)." : "Die Owner kann auch selbst online entscheiden."}`;
+  if (p.state === "due") line = `<b class="warn">Entscheid fällig.</b> ${esc(stTxt)} · Runde ${monthLabel(it.phase_monat)} ist am ${fmt(p.end)} zu Ende gegangen. Die Owner kann auch selbst online entscheiden.`;
   if (p.state === "decided") {
     const d = it.entscheid_datum ? ` am ${fmt(it.entscheid_datum)}` : "";
     const von = it.entscheid_von === "Owner" ? ` <span class="hint">(online von der Owner)</span>` : "";
-    line = it.entscheid === "Überlassen" ? `Entscheid: <b>Owner überlässt es Among Friends</b>, falls es bis ${fmt(p.end)} nicht verkauft wird. Danach auf den Upcycling-Stapel (Owner 30 %).` : `Entscheid: <b>${esc(it.entscheid)}</b>${d}.${it.entscheid_notiz ? " " + esc(it.entscheid_notiz) + "." : ""}`;
+    line = it.entscheid === "Überlassen" ? `Entscheid: <b>Owner überlässt es Among Friends</b>, falls es bis ${fmt(p.end)} nicht verkauft wird. Danach auf den Upcycling-Stapel (Owner 20 %).` : `Entscheid: <b>${esc(it.entscheid)}</b>${d}.${it.entscheid_notiz ? " " + esc(it.entscheid_notiz) + "." : ""}`;
     line += von;
     const doneTxt = { "Zurücknehmen": "Abgeholt", "Upcycling": "Upcycling fertig", "Überlassen": "Auf den Upcycling-Stapel", "Spenden": "Gespendet" }[it.entscheid] || "Erledigt";
     acts = `<button class="btn primary" type="button" data-act="done">${doneTxt}</button><button class="btn" type="button" data-act="undecide">Entscheid ändern</button>`;
   }
   if (p.state === "due" || p.state === "running") {
-    if (stufe === "Stange") acts = `<button class="btn" type="button" data-act="takeback">Owner holt ab …</button><button class="btn" type="button" data-act="upcycle">Owner überlässt es (Upcycling) …</button>`;
-    else if (stufe === "Reduziert") acts = `<button class="btn" type="button" data-act="upcycle">Geht an Among Friends …</button><button class="btn" type="button" data-act="takeback">Owner holt ab …</button>`;
+    if (stufe === "Stange" || stufe === "Reduziert") acts = `<button class="btn" type="button" data-act="takeback">Owner holt ab …</button><button class="btn" type="button" data-act="upcycle">Owner überlässt es (Upcycling) …</button>`;
     else acts = `<button class="btn" type="button" data-act="toonline">Abholen + online …</button><button class="btn" type="button" data-act="upcycle">Among Friends upcycelt …</button><button class="btn" type="button" data-act="takeback">Zurücknehmen …</button><button class="btn" type="button" data-act="donate">Spenden</button>`;
   }
     return `<div class="box ${p.state === "due" ? "alert" : ""}"><div class="sec" style="margin:0 0 6px">Runde</div><p class="pline">${line}</p>${acts ? `<div class="rowsmall">${acts}</div>` : ""}</div>`;
@@ -639,7 +640,7 @@ async function delExtraFoto(id, idx, btn) {
 function upcBlock(it) {
   if (!(it.entscheid === "Upcycling" && it.status === "Entwurf")) return "";
   return `<div class="box alert"><div class="sec" style="margin:0 0 6px">Upcycling-Stapel</div>
-    <p class="pline">Dieses Teil upcycelst du. Das neue Teil gehört zu ${UPC_PROV} % Among Friends, ${100 - UPC_PROV} % gehen an ${esc(ownerName(it.owner_id))}.${it.entscheid_notiz ? ` Idee der Owner: «${esc(it.entscheid_notiz)}»` : ""}</p>
+    <p class="pline">Dieses Teil upcycelst du oder eine Designerin. Wird es verkauft, gehen ${100 - UPC_PROV} % an ${esc(ownerName(it.owner_id))}. Bei einer Designer-Collab: Designerin ${COLLAB_PROZ} %, Among Friends ${UPC_PROV - COLLAB_PROZ} %.${it.entscheid_notiz ? ` Idee der Owner: «${esc(it.entscheid_notiz)}»` : ""}</p>
     <div class="rowsmall"><button class="btn primary" type="button" data-act="upcdone">Upcycling fertig …</button></div></div>`;
 }
 function onlineBlock(it) {
@@ -782,7 +783,7 @@ function showItemEdit(id) {
         <dl class="f">
           <dt>Owner</dt><dd><select id="e-owner_id">${ownerOptions(it.owner_id)}</select></dd>
           <dt>Runde</dt><dd><select id="e-phase_monat">${phaseOptions(it.phase_monat)}</select></dd>
-          <dt>Stufe</dt><dd><select id="e-stufe">${STUFEN.map(x => `<option value="${x}" ${x === (it.stufe || "Stange") ? "selected" : ""}>${esc(STUFE_TXT[x])}</option>`).join("")}</select></dd>
+          <dt>Stufe</dt><dd><select id="e-stufe">${STUFEN.filter(x => x !== "Reduziert" || it.stufe === "Reduziert").map(x => `<option value="${x}" ${x === (it.stufe || "Stange") ? "selected" : ""}>${esc(STUFE_TXT[x])}</option>`).join("")}</select></dd>
           <dt>Status</dt><dd><select id="e-status">${STATUSES.map(s => `<option ${s === (it.status || "Entwurf") ? "selected" : ""}>${s}</option>`).join("")}</select></dd>
           ${FIELDS.map(([k, l]) => `<dt>${l}</dt><dd>${inp(k)}</dd>`).join("")}
         </dl>
@@ -872,18 +873,25 @@ function actForm(html) { const a = $("act"); if (a) { a.innerHTML = `<form class
 function satOptions() { return nextSaturdays(8).map(d => `<option value="${iso(d)}">${fmt(d)}</option>`).join(""); }
 
 function openAction(kind, it) {
-  const self = it.owner_id === SELF, prov = saleProv(it), club = (it.stufe || "Stange") === "Stange";
+  const self = it.owner_id === SELF, prov = saleProv(it), club = self || it.stufe === "Upcycling", collab = it.collab_designer ? String(it.collab_designer) : "";
   if (kind === "sell") {
     actForm(`<div class="sec" style="margin:0">Verkauf erfassen</div>
       <div class="two"><label>Verkaufspreis CHF<input id="a-preis" inputmode="decimal" value="${esc(it.preis != null ? Number(it.preis) + (club ? CLUB_PLUS : 0) : "")}"></label>
       <label>Datum<input id="a-datum" type="date" value="${iso(today())}"></label></div>
       ${club ? `<label class="check"><input id="a-club" type="checkbox"> Käuferin ist im Among Friends Club (zahlt CHF ${CLUB_PLUS} weniger)</label>` : ""}
-      ${self ? "" : `<p class="hint" id="a-info"></p>`}
+      ${self && !collab ? "" : `<p class="hint" id="a-info"></p>`}
       <div class="rowsmall"><button class="btn primary" type="submit">Als verkauft speichern</button><button class="btn ghost" type="button" data-act="cancel">Abbrechen</button></div>`);
-    /* Hauptstange: Owner bekommt 80 % vom Mitgliederpreis. Die CHF 10 von Nichtmitgliedern gehen ganz an Among Friends. */
+    /* Eigene Teile und Upcycling: gespeicherter Preis = Mitgliederpreis, Nichtmitglieder zahlen CHF 10 mehr (ganz an Among Friends).
+       Owner-Teile an der Stange: ein Preis für alle, Owner 80 %. */
     const plus = () => club && !($("a-club") && $("a-club").checked) ? CLUB_PLUS : 0;
     const provFor = p => { const extra = Math.min(plus(), p); return p > 0 && extra ? round2(100 - share(p - extra, prov) / p * 100) : prov; };
-    const upd = () => { const i = $("a-info"); if (!i) return; const p = parsePrice($("a-preis").value); if (p == null) { i.textContent = ""; return; } const pv = provFor(p), a = share(p - Math.min(plus(), p), prov); i.textContent = `An ${ownerName(it.owner_id)}: ${chf(a)} (${100 - prov} %${plus() ? ` vom Mitgliederpreis` : ""}) · Among Friends: ${chf(round2(p - a))}${plus() ? ` (inkl. CHF ${CLUB_PLUS} Nichtmitglied)` : ` (${pv} %)`}`; };
+    const upd = () => { const i = $("a-info"); if (!i) return; const p = parsePrice($("a-preis").value); if (p == null) { i.textContent = ""; return; }
+      const base = p - Math.min(plus(), p), a = self ? 0 : share(base, prov), d = collab ? round2(base * COLLAB_PROZ / 100) : 0, af = round2(p - a - d);
+      const parts = [];
+      if (!self) parts.push(`An ${ownerName(it.owner_id)}: ${chf(a)} (${100 - prov} %${plus() ? ` vom Mitgliederpreis` : ""})`);
+      if (collab) parts.push(`Designerin ${collab}: ${chf(d)} (${COLLAB_PROZ} %)`);
+      parts.push(`Among Friends: ${chf(af)}${plus() ? ` (inkl. CHF ${CLUB_PLUS} Nichtmitglied)` : ""}`);
+      i.textContent = parts.join(" · "); };
     if ($("a-club")) $("a-club").addEventListener("change", () => { if (it.preis != null) $("a-preis").value = Number(it.preis) + plus(); upd(); });
     $("a-preis").addEventListener("input", upd); $("a-datum").addEventListener("input", upd); upd();
     $("actForm").onsubmit = async e => {
@@ -916,21 +924,21 @@ function openAction(kind, it) {
     actForm(`<div class="sec" style="margin:0">Preis senken</div>
       <div class="two"><label>Neuer Preis CHF<input id="a-preis" inputmode="decimal" placeholder="${esc(it.preis ?? "")}"></label>
       <label>Nächste Runde<select id="a-phase">${phaseOptions(nextPhase(it.phase_monat))}</select></label></div>
-      <p class="hint">Bisher ${esc(priceTxt(it.preis))}. Das Teil kommt an die Reduziert-Stange und startet in die nächste Runde.</p>
+      <p class="hint">Bisher ${esc(priceTxt(it.preis))}. Das Teil startet mit dem neuen Preis in die nächste Runde. Die Owner bekommt weiterhin 80 %.</p>
       <div class="rowsmall"><button class="btn primary" type="submit">Preis senken</button><button class="btn ghost" type="button" data-act="cancel">Abbrechen</button></div>`);
     $("actForm").onsubmit = async e => {
       e.preventDefault(); const p = parsePrice($("a-preis").value);
       if (p == null) return toast("Bitte den neuen Preis eingeben.");
       if (it.preis != null && p >= Number(it.preis)) return toast("Der neue Preis muss tiefer sein als der bisherige.");
       const btn = e.submitter; busy(btn, true);
-      const ok = await patchItem(it.id, { preis: p, stufe: "Reduziert", phase_monat: $("a-phase").value || null, entscheid: null, entscheid_datum: null, entscheid_notiz: null, entscheid_von: "Team", status: it.status === "Entwurf" ? "Entwurf" : "Verfügbar" }, `Neuer Preis ${chf(p)} · Reduziert-Stange`);
+      const ok = await patchItem(it.id, { preis: p, stufe: "Stange", phase_monat: $("a-phase").value || null, entscheid: null, entscheid_datum: null, entscheid_notiz: null, entscheid_von: "Team", status: it.status === "Entwurf" ? "Entwurf" : "Verfügbar" }, `Neuer Preis ${chf(p)}`);
       busy(btn, false); if (ok) showItem(it.id);
     };
   }
   if (kind === "upcycle") {
-    const red = it.stufe === "Reduziert", up = red ? UPC_PROV_RED : UPC_PROV;
-    actForm(`<div class="sec" style="margin:0">${red ? "Geht an Among Friends" : "Owner überlässt es Among Friends"}</div>
-      <p class="hint">${red ? "Nicht verkauft an der Reduziert-Stange: Das Teil gehört jetzt Among Friends." : "Die Owner holt das Teil nicht ab."} Es kommt auf deinen Upcycling-Stapel, ohne Zeitdruck. Wird es später upgecycelt verkauft: ${100 - up} % an die Owner, ${up} % Among Friends.</p>
+    const up = UPC_PROV;
+    actForm(`<div class="sec" style="margin:0">Owner überlässt es Among Friends</div>
+      <p class="hint">Die Owner holt das Teil nicht ab. Es kommt auf den Upcycling-Stapel, ohne Zeitdruck. Wird es später upgecycelt verkauft: ${100 - up} % an die Owner, ${up} % Among Friends (bei einer Designer-Collab davon ${COLLAB_PROZ} % für die Designerin).</p>
       <label>Idee der Owner (freiwillig)<input id="a-notiz" maxlength="300" placeholder="z.B. als Crop-Top"></label>
       <div class="rowsmall"><button class="btn primary" type="submit">Auf den Upcycling-Stapel</button><button class="btn ghost" type="button" data-act="cancel">Abbrechen</button></div>`);
     $("actForm").onsubmit = async e => {
@@ -942,6 +950,7 @@ function openAction(kind, it) {
   if (kind === "upcdone") {
     actForm(`<div class="sec" style="margin:0">Upcycling fertig</div>
       <div class="two"><label>Neuer Titel<input id="a-titel" value="${esc(it.titel)}"></label><label>Neuer Preis CHF<input id="a-preis" inputmode="decimal" value="${esc(it.preis ?? "")}"></label></div>
+      <label>Designerin (nur bei Collab, sonst leer lassen)<input id="a-designer" maxlength="80" value="${esc(it.collab_designer || "")}" placeholder="z.B. Lea M., HSLU"></label>
       ${it.foto_pfad ? `<label class="check"><input id="a-vorher" type="checkbox" checked> Altes Foto als «Vorher» behalten</label>` : ""}
       <p class="hint">Danach mit «Hauptfoto ersetzen» das Foto vom neuen Teil hochladen. Die Nummer bleibt gleich, so sieht man die Geschichte des Teils.</p>
       <div class="rowsmall"><button class="btn primary" type="submit">An die Upcycling-Stange</button><button class="btn ghost" type="button" data-act="cancel">Abbrechen</button></div>`);
@@ -950,6 +959,9 @@ function openAction(kind, it) {
       if (p == null) return toast("Bitte den Preis eingeben.");
       const btn = e.submitter; busy(btn, true);
       const patch = { titel: val("a-titel") || it.titel, preis: p, stufe: "Upcycling", status: "Verfügbar", phase_monat: null, entscheid: null, entscheid_datum: null, entscheid_notiz: null };
+      const des = val("a-designer");
+      if ("collab_designer" in it) patch.collab_designer = des || null;
+      else if (des) { busy(btn, false); return toast("Für Designer-Collabs bitte zuerst 28_regeln_dezember.sql in Supabase ausführen.", 5000); }
       if ($("a-vorher") && $("a-vorher").checked && !extraFotos(it).some(f => f.pfad === it.foto_pfad)) patch.fotos_extra = [{ pfad: it.foto_pfad, art: "Vorher" }].concat(extraFotos(it)).slice(0, 7);
       if (it.cut_pfad) patch.cut_pfad = null;
       const ok = await patchItem(it.id, patch, `${it.nr} hängt an der Upcycling-Stange. Jetzt neues Foto hochladen.`);
@@ -961,7 +973,7 @@ function openAction(kind, it) {
     const p = phaseInfo(it), ende = p && p.end >= today() ? iso(p.end) : null;
     actForm(`<div class="sec" style="margin:0">Owner holt ab · Samstag ${ABHOL_ZEIT}</div>
       <label>Abhol-Samstag<select id="a-datum">${ende ? `<option value="${ende}">${fmt(ende)} · Ende der Runde</option>` : ""}${satOptions()}</select></label>
-      ${it.stufe && it.stufe !== "Stange" ? `<label class="check"><input id="a-online" type="checkbox" ${online ? "checked" : ""}> Danach online weiterverkaufen (Owner bewahrt es auf und verschickt es)</label>` : ""}
+      ${it.stufe && !["Stange", "Reduziert"].includes(it.stufe) ? `<label class="check"><input id="a-online" type="checkbox" ${online ? "checked" : ""}> Danach online weiterverkaufen (Owner bewahrt es auf und verschickt es)</label>` : ""}
       <div class="rowsmall"><button class="btn primary" type="submit">Abholung speichern</button><button class="btn ghost" type="button" data-act="cancel">Abbrechen</button></div>`);
     $("actForm").onsubmit = async e => {
       e.preventDefault(); const btn = e.submitter; busy(btn, true);

@@ -11,20 +11,20 @@ const $ = id => document.getElementById(id);
 const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const STUFE = {
-  Stange: "An der Hauptstange",
-  Reduziert: "An der Reduziert-Stange",
+  Stange: "An der Stange",
+  Reduziert: "An der Stange",
   Upcycling: "Von Among Friends upgecycelt, an der Upcycling-Stange",
   Lager: "Im Lager · online auf Anfrage",
   Online: "Online-Stange · bei dir zu Hause"
 };
-/* Hauptstange: Nicht verkauft → abholen (letzter Samstag 17–18 Uhr) oder Among Friends überlassen.
-   Reduziert-Stange: Nicht verkauft → gehört Among Friends, keine Wahl.
+/* Stange (alle Owner-Teile, auch alte «Reduziert»): Nicht verkauft → abholen (letzter Samstag 17–18 Uhr) oder Among Friends überlassen.
    Lager: nur noch für alte Teile. */
 const WAHL = {
   Stange: ["Zurücknehmen", "Überlassen"],
+  Reduziert: ["Zurücknehmen", "Überlassen"],
   Lager: ["Online", "Upcycling", "Zurücknehmen", "Spenden"]
 };
-const WAHL_TXT = { Zurücknehmen: "Ich hole es am letzten Samstag ab (17–18 Uhr)", Überlassen: "Ich überlasse es Among Friends (später 30 %, wenn es upgecycelt verkauft wird)", Upcycling: "Among Friends upcycelt es (du bekommst 30 %)", Online: "Abholen und online weiterverkaufen", Spenden: "Spenden" };
+const WAHL_TXT = { Zurücknehmen: "Ich hole es am letzten Samstag ab (17–18 Uhr)", Überlassen: "Ich überlasse es Among Friends (später 20 %, wenn es upgecycelt verkauft wird)", Upcycling: "Among Friends upcycelt es (du bekommst 20 %)", Online: "Abholen und online weiterverkaufen", Spenden: "Spenden" };
 
 let sb = null, TOKEN = null, DATA = null, URLS = {}, open = {};
 
@@ -69,7 +69,7 @@ function phaseState(it) {
 }
 function isDue(it) { const p = phaseState(it); return it.status === "Verfügbar" && !it.entscheid && !!WAHL[it.stufe] && p && p.state === "due"; }
 /* An der Hauptstange darf die Owner schon während der Runde sagen, was passiert, falls es nicht verkauft wird. */
-function canDecide(it) { const p = phaseState(it); return it.status === "Verfügbar" && !it.entscheid && p && (isDue(it) || (it.stufe === "Stange" && p.state === "running")); }
+function canDecide(it) { const p = phaseState(it); return it.status === "Verfügbar" && !it.entscheid && p && (isDue(it) || ((it.stufe === "Stange" || it.stufe === "Reduziert") && p.state === "running")); }
 function provOf(it) { return it.verkauf_provision != null ? Number(it.verkauf_provision) : Number(DATA.owner.provision); }
 function posts() {
   const out = [];
@@ -82,7 +82,7 @@ function posts() {
 }
 function stateLine(it) {
   const p = phaseState(it);
-  if (it.entscheid === "Upcycling" && it.status === "Entwurf") return t(provOf(it) >= 90 ? "<b>Bei Among Friends zum Upcyceln.</b> Daraus entsteht etwas Neues. Wird es verkauft, bekommst du 10 %." : "<b>Bei Among Friends zum Upcyceln.</b> Daraus entsteht etwas Neues. Wird es verkauft, bekommst du 30 %.") + (it.entscheid_notiz ? t(" Deine Idee: «{i}»", { i: esc(it.entscheid_notiz) }) : "");
+  if (it.entscheid === "Upcycling" && it.status === "Entwurf") return t("<b>Bei Among Friends zum Upcyceln.</b> Daraus entsteht etwas Neues. Wird es verkauft, bekommst du {p} %.", { p: esc(100 - provOf(it)) }) + (it.entscheid_notiz ? t(" Deine Idee: «{i}»", { i: esc(it.entscheid_notiz) }) : "");
   if (it.status === "Entwurf") return `Wird gerade erfasst`;
   if (it.status === "Verkauft") {
     const b = it.verkauf_preis != null ? it.verkauf_preis : it.preis, a = round2(Number(b) * (100 - provOf(it)) / 100);
@@ -97,16 +97,14 @@ function stateLine(it) {
   if (it.status === "Zurückgegeben") return `Zurück bei dir`;
   if (it.status === "Gespendet") return `Gespendet. Danke!`;
   if (it.entscheid === "Zurücknehmen" && it.entscheid_notiz === "Online weiterverkaufen") return t("<b>Abholung</b> am {d}, danach auf der Online-Stange", { d: esc(fmt(it.entscheid_datum)) });
-  if (it.entscheid === "Überlassen") return t("<b>Du überlässt es Among Friends,</b> falls es bis {d} nicht verkauft wird. Wird es später upgecycelt verkauft, bekommst du 30 %.", { d: esc(fmt(p ? p.end : heute())) });
+  if (it.entscheid === "Überlassen") return t("<b>Du überlässt es Among Friends,</b> falls es bis {d} nicht verkauft wird. Wird es später upgecycelt verkauft, bekommst du 20 %.", { d: esc(fmt(p ? p.end : heute())) });
   if (it.entscheid === "Zurücknehmen") return t("<b>Abholung</b> am {d} im Laden, 17–18 Uhr", { d: esc(fmt(it.entscheid_datum)) });
   if (it.stufe === "Online") return `${t("<b>Online-Stange:</b> Das Teil ist bei dir. Bitte bewahre es separat auf. Wird es gekauft, melden wir uns, und du verschickst es innert 3 Tagen.")}<br><button class="btn" type="button" data-online-ende="${esc(it.id)}">Nicht mehr verfügbar</button>`;
   if (it.entscheid === "Spenden") return `<b>Wird gespendet</b>`;
   const s = STUFE[it.stufe] || "Im Laden";
   if (!p) return s;
   if (p.state === "upcoming") return t("{s} ab {d}", { s: t(s), d: esc(fmt(p.start)) });
-  if (p.state === "running" && it.stufe === "Reduziert") return t("{s} bis {d} · nicht verkauft geht es danach an Among Friends.", { s: t(s), d: esc(fmt(p.end)) });
   if (p.state === "running") return t("{s} bis {d}", { s: t(s), d: esc(fmt(p.end)) });
-  if (it.stufe === "Reduziert") return `Nicht verkauft: Das Teil gehört jetzt Among Friends. Wird es upgecycelt verkauft, bekommst du 10 %.`;
   return `<span class="warn">Runde vorbei: Bitte entscheide, wie es weitergeht.</span>`;
 }
 function thumb(it) { const u = URLS[it.foto_pfad]; return u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span class="nofoto">kein Foto</span>`; }
@@ -145,15 +143,15 @@ function decideForm(it, w) {
     <p class="dnote">${t("Dein Teil hängt in {r} an der Reduziert-Stange. Bisher {p}.", { r: esc(nextRound(it)), p: esc(chf(it.preis)) })}</p>
     <label>Neuer Preis CHF<input id="d-preis-${id}" inputmode="decimal" autocomplete="off" placeholder="${t("z.B. {p}", { p: esc(it.preis != null ? Math.max(0, Math.round(Number(it.preis) * 0.7)) : 20) })}"></label>`;
   if (w === "Upcycling" || w === "Überlassen") body = `
-    <p class="dnote">Du überlässt dein Teil Among Friends. Yesim macht daraus nach und nach etwas Neues: ein ganz neues Stück, oder sie verändert es, z.B. kürzen oder einen anderen Schnitt. Wird es verkauft, bekommst du 30 % vom Preis, 70 % gehen an Among Friends für Arbeit und Material. Wir melden uns, wenn es fertig ist und wenn es verkauft wird.</p>
+    <p class="dnote">Du überlässt dein Teil Among Friends. Daraus entsteht nach und nach etwas Neues, von Yesim oder von einer Designerin: ein ganz neues Stück, oder es wird verändert, z.B. gekürzt oder neu geschnitten. Wird es verkauft, bekommst du 20 % vom Preis. Wir melden uns, wenn es fertig ist und wenn es verkauft wird.</p>
     <label>Hast du eine Idee? (freiwillig)<textarea id="d-idee-${id}" rows="2" maxlength="300" placeholder="z.B. als Crop-Top, Ärmel ab, als Tasche …"></textarea></label>`;
-  if (w === "Zurücknehmen") body = it.stufe === "Stange"
+  if (w === "Zurücknehmen") body = (it.stufe === "Stange" || it.stufe === "Reduziert")
     ? `<p class="dnote">${t("Du holst dein Teil am {d} zwischen 17 und 18 Uhr im Laden ab. Wird es vorher verkauft, bekommst du deinen Anteil wie immer.", { d: esc(fmt(pickupDay(it))) })}</p>`
     : `<p class="dnote">Du holst dein Teil an einem Samstag zwischen 17 und 18 Uhr im Laden ab.</p>
     <label>Abholung am<select id="d-tag-${id}">${satOptions()}</select></label>`;
   if (w === "Lager") body = `<p class="dnote">${t("Dein Teil kommt für {r} ins Lager. Im Online-Shop bleibt es sichtbar mit «Auf Anfrage». Wer es anprobieren möchte, meldet sich bei uns.", { r: esc(nextRound(it)) })}</p>`;
   if (w === "Online") body = `
-    <p class="dnote">Du holst dein Teil an einem Samstag ab. Es bleibt aber im Online-Shop mit dem Hinweis «Versand durch Owner». Kaufanfragen kommen zu Among Friends. Wir melden uns bei dir, du verschickst das Teil, und du bekommst 90 % wie bisher.</p>
+    <p class="dnote">Du holst dein Teil an einem Samstag ab. Es bleibt aber im Online-Shop mit dem Hinweis «Versand durch Owner». Kaufanfragen kommen zu Among Friends. Wir melden uns bei dir, du verschickst das Teil, und du bekommst 80 % wie bisher.</p>
     <label>Abholung am<select id="d-tag-${id}">${satOptions()}</select></label>
     <div class="radios"><label><input type="checkbox" id="d-ok-${id}"> Ich bewahre das Teil separat auf (nicht im eigenen Kleiderschrank), verschicke es innert 3 Tagen, wenn es gekauft wird, und melde hier, wenn ich es nicht mehr habe.</label></div>`;
   if (w === "Spenden") body = `<p class="dnote">Wir geben dein Teil an eine gemeinnützige Stelle in Zürich weiter. Das kannst du danach nicht mehr ändern.</p>`;
@@ -198,7 +196,7 @@ function render() {
     <div class="ohead">
       <span class="sub">${esc(o.id)}</span>
       <h1 class="claim">${t("Hallo {name}", { name: esc(o.profilname) })}</h1>
-      <p class="lead">${t("Hier siehst du jederzeit, wie es deinen Teilen geht. Von jedem Verkauf an der Hauptstange bekommst du {s} %, an der Reduziert-Stange 90 %, von jeder Miete 60 %.", { s: esc(share) })}</p>
+      <p class="lead">${t("Hier siehst du jederzeit, wie es deinen Teilen geht. Von jedem Verkauf bekommst du {s} %, von jeder Miete 60 %.", { s: esc(share) })}</p>
     </div>
     <div class="okpis">
       <div class="okpi"><span class="klabel">Verdient bisher</span><span class="kval">${esc(chf(earned))}</span></div>
@@ -212,10 +210,9 @@ function render() {
     <div class="howto">
       <span class="klabel">So läuft es</span>
       <ol>
-        <li><b>Ein Monat:</b> Deine Teile hängen vom ersten bis zum letzten Samstag im Monat im Laden. Hauptstange: dein Preis, du bekommst 80 %. Reduziert-Stange: CHF 10 bis 20, du bekommst 90 %.</li>
-        <li><b>Hauptstange, nicht verkauft:</b> Du holst es am letzten Samstag zwischen 17 und 18 Uhr ab, oder du überlässt es Among Friends.</li>
-        <li><b>Reduziert-Stange, nicht verkauft:</b> Das Teil gehört danach Among Friends.</li>
-        <li><b>Upcycling:</b> Among Friends macht später aus Teilen etwas Neues. Wird es verkauft, bekommst du 30 % (überlassene Teile) oder 10 % (Teile der Reduziert-Stange).</li>
+        <li><b>Ein Monat:</b> Deine Teile hängen vom ersten bis zum letzten Samstag im Monat im Laden, zu deinem Preis. Du bekommst 80 %.</li>
+        <li><b>Nicht verkauft:</b> Du holst es am letzten Samstag zwischen 17 und 18 Uhr ab, oder du überlässt es Among Friends.</li>
+        <li><b>Upcycling:</b> Aus überlassenen Teilen entsteht später etwas Neues. Wird es verkauft, bekommst du 20 %.</li>
       </ol>
       <p class="hint"><b>Testlauf:</b> Ob eine Runde länger dauern soll, testen wir noch. Wir informieren dich rechtzeitig.</p>
     </div>`;

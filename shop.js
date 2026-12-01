@@ -36,9 +36,10 @@ function saveSel() { try { localStorage.setItem(SEL_KEY, JSON.stringify(SEL)); }
 
 /* ---------- Hilfen ---------- */
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-/* Hauptstange: gespeicherter Preis = Club-Preis. Nichtmitglieder zahlen CHF 10 mehr. */
+/* Eigene Teile von Among Friends und Upcycling: gespeicherter Preis = Club-Preis, Nichtmitglieder zahlen CHF 10 mehr.
+   Owner-Teile: ein Preis für alle. */
 const CLUB_PLUS = 10;
-function isClub(it) { return it.preis != null && it.preis !== "" && (it.stufe || "Stange") === "Stange"; }
+function isClub(it) { return it.preis != null && it.preis !== "" && (it.owner_id === "OWN-001" || it.stufe === "Upcycling"); }
 function shopPrice(it) { return isClub(it) ? Number(it.preis) + CLUB_PLUS : it.preis; }
 function clubLine(it) { return isClub(it) ? `<span class="clubp">Club ${esc(chf(it.preis))}</span>` : ""; }
 function chf(v) { if (v === null || v === undefined || v === "") return "Preis im Laden"; const n = Number(v); return "CHF " + n.toFixed(n % 1 ? 2 : 0); }
@@ -70,7 +71,6 @@ function badge(it) {
   if (it.status === "Vermietet") return `<span class="pill muted">${esc(rentText(it))}</span>`;
   if (it.stufe === "Lager") return `<span class="pill">Auf Anfrage</span>`;
   if (it.stufe === "Online") return `<span class="pill">Versand durch Owner</span>`;
-  if (it.stufe === "Reduziert") return `<span class="pill sold">Reduziert</span>`;
   if (it.stufe === "Upcycling") return `<span class="pill fpill">Upcycled by Among Friends</span>`;
   return "";
 }

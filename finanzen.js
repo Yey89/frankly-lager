@@ -11,21 +11,21 @@
 const FIN_ARTEN = ["Owner-Pauschale", "Flick-it", "Mitgliedschaft", "Zuschlag Nichtmitglieder", "Workshop", "Create Together", "Basteltisch", "Anderes"];
 /* Reihenfolge und Beschreibung der Zeilen. art = Name in «einnahmen» (von Hand). pct = Anteil Among Friends für das Ziel */
 const FIN_QUELLEN = [
-  { q: "Owner-Pauschale", art: "Owner-Pauschale", einheit: "Owner", txt: "CHF 30 pro Owner bei der Abgabe" },
-  { q: "Hauptstange", auto: true, pct: 20, einheit: "Teile", txt: "Owner-Teile ab CHF 30, dein Anteil 20 %" },
-  { q: "Reduziert-Stange", auto: true, pct: 10, einheit: "Teile", txt: "Owner-Teile CHF 10–20, dein Anteil 10 %" },
-  { q: "Upcycling", auto: true, pct: 80, einheit: "Teile", txt: "upgecycelte Owner-Teile, dein Anteil 70–90 %" },
+  { q: "Owner-Pauschale", art: "Owner-Pauschale", einheit: "Owner", txt: "CHF 40 pro Owner bei der Abgabe" },
+  { q: "Hauptstange", auto: true, pct: 20, einheit: "Teile", txt: "alle Owner-Teile, Preis bestimmt die Owner, dein Anteil 20 %" },
+  { q: "Upcycling", auto: true, pct: 80, einheit: "Teile", txt: "upgecycelte Teile, dein Anteil 80 %, bei Designer-Collab 15 %" },
   { q: "Among-Friends-Teile", auto: true, einheit: "Teile", txt: "eigene Teile und gute Teile aus dem Josy, 100 % für dich" },
   { q: "Vermietung", auto: true, pct: 40, einheit: "Vermietungen", txt: "ab Februar, dein Anteil 40 %" },
   { q: "Mitgliedschaft", art: "Mitgliedschaft", einheit: "Mitglieder", txt: "Among Friends Club, Ø pro Monat" },
-  { q: "Zuschlag Nichtmitglieder", auto: true, art: "Zuschlag Nichtmitglieder", einheit: "Teile", txt: "CHF 10 pro Teil der Hauptstange, kommt automatisch vom Verkauf" },
+  { q: "Zuschlag Nichtmitglieder", auto: true, art: "Zuschlag Nichtmitglieder", einheit: "Teile", txt: "CHF 10 pro eigenes Teil oder Upcycling-Teil, kommt automatisch vom Verkauf" },
   { q: "Flick-it", art: "Flick-it", einheit: "Aufträge", txt: "Reparaturen und Anpassungen" },
   { q: "Workshop", art: "Workshop", einheit: "Personen", txt: "Teilnehmende im Monat" },
   { q: "Create Together", art: "Create Together", einheit: "Termine", txt: "Begleitung bei eigenen Ideen" },
   { q: "Basteltisch", art: "Basteltisch", einheit: "Besuche", txt: "Platz und Material" },
   { q: "Anderes", art: "Anderes", einheit: "", txt: "alles andere" }
 ];
-const FIN_PLUS = 10; // Zuschlag Nichtmitglieder an der Hauptstange
+const FIN_PLUS = 10; // Zuschlag Nichtmitglieder bei eigenen Teilen und Upcycling
+const FIN_COLLAB = 65; // Designer-Collab: Anteil der Designerin
 let FIN_E = [], FIN_Z = {}, finState = "idle", finMonat = null, finEdit = false;
 
 function finMonthKey(d) { return String(d).slice(0, 7); }
@@ -56,16 +56,17 @@ function finIst(k) {
   /* Zuschlag: Teil der Hauptstange, beim Verkauf «kein Club-Mitglied» */
   const plus = i => i.verkauf_club === false ? Math.min(FIN_PLUS, saleAmount(i) || 0) : 0;
   const afShare = i => { const p = i.verkauf_provision != null ? Number(i.verkauf_provision) : saleProv(i); return (saleAmount(i) || 0) * p / 100; };
-  const grp = { "Hauptstange": [], "Reduziert-Stange": [], "Upcycling": [], "Among-Friends-Teile": [] };
+  /* Designer-Collab: 65 % vom Preis (ohne Zuschlag) gehen an die Designerin */
+  const des = i => i.collab_designer ? ((saleAmount(i) || 0) - plus(i)) * FIN_COLLAB / 100 : 0;
+  const grp = { "Hauptstange": [], "Upcycling": [], "Among-Friends-Teile": [] };
   sold.forEach(i => {
-    if (i.owner_id === SELF) grp["Among-Friends-Teile"].push(i);
-    else if (i.stufe === "Reduziert") grp["Reduziert-Stange"].push(i);
-    else if (i.stufe === "Upcycling") grp["Upcycling"].push(i);
+    if (i.stufe === "Upcycling") grp["Upcycling"].push(i);
+    else if (i.owner_id === SELF) grp["Among-Friends-Teile"].push(i);
     else grp["Hauptstange"].push(i);
   });
   Object.keys(grp).forEach(q => {
     const L = grp[q], self = q === "Among-Friends-Teile";
-    ist[q] = { n: L.length, chf: L.reduce((s, i) => s + (self ? (saleAmount(i) || 0) : afShare(i)) - plus(i), 0), umsatz: self ? 0 : L.reduce((s, i) => s + (saleAmount(i) || 0), 0) };
+    ist[q] = { n: L.length, chf: L.reduce((s, i) => s + (i.owner_id === SELF ? (saleAmount(i) || 0) : afShare(i)) - plus(i) - des(i), 0), umsatz: self ? 0 : L.reduce((s, i) => s + (saleAmount(i) || 0), 0) };
   });
   const zs = sold.filter(i => plus(i) > 0);
   ist["Zuschlag Nichtmitglieder"] = { n: zs.length, chf: zs.reduce((s, i) => s + plus(i), 0) };
